@@ -25,6 +25,7 @@ package org.redlance.mocha.runtime;
 
 import org.junit.jupiter.api.Test;
 import org.redlance.mocha.runtime.value.MutableObjectBinding;
+import org.redlance.mocha.runtime.value.Value;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -102,6 +103,30 @@ class SemanticsTest {
         final MolangInterpreter<?> molang = MolangInterpreter.standard();
         assertEquals(0.5F, molang.eval("v.a = .5; return v.a;"));
         assertEquals(0.5F, molang.eval("v.a2 = .25 + .25; return v.a2;"));
+    }
+
+    @Test
+    void resource_aliases_resolve_as_one_name() {
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        final MutableObjectBinding textures = new MutableObjectBinding();
+        textures.set("num.0", Value.of(7));
+        textures.set("num.1", Value.of(8));
+        textures.set("num.0f", Value.of(9));
+        textures.block();
+        molang.scope().set("texture", textures);
+        assertEquals(7F, molang.eval("Texture.num.0"));
+        assertEquals(8F, molang.eval("0 ? Texture.num.0 : texture.num.1"));
+        assertEquals(9F, molang.eval("Texture.num.0f"));
+        assertEquals(9.5F, molang.eval("Texture.num.0 + 2.5"));
+
+        // flat namespaces can be disabled or customized per interpreter
+        final MutableObjectBinding nested = new MutableObjectBinding();
+        nested.set("b", Value.of(11));
+        final MutableObjectBinding textureObj = new MutableObjectBinding();
+        textureObj.set("a", nested);
+        final MolangInterpreter<?> strict = MolangInterpreter.standard().flatNamespaces(Set.of());
+        strict.scope().set("texture", textureObj);
+        assertEquals(11F, strict.eval("texture.a.b"));
     }
 
     @Test

@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Parser for the Molang language.
@@ -49,6 +50,15 @@ import java.util.List;
  * @since 3.0.0
  */
 public sealed interface MolangParser extends Closeable permits MolangParserImpl {
+
+    /**
+     * Default namespaces whose member paths are parsed as a single flat name
+     * (e.g. {@code Texture.num.0} as property {@code "num.0"} on {@code Texture}),
+     * matching Bedrock render controllers.
+     *
+     * @since 6.2.0
+     */
+    Set<String> RESOURCE_NAMESPACES = Set.of("texture", "geometry", "material");
 
     /**
      * Returns the internal lexer being used.
@@ -135,7 +145,22 @@ public sealed interface MolangParser extends Closeable permits MolangParserImpl 
      * @since 3.0.0
      */
     static @NotNull MolangParser parser(final @NotNull MolangLexer lexer) throws IOException {
-        return new MolangParserImpl(lexer);
+        return parser(lexer, RESOURCE_NAMESPACES);
+    }
+
+    /**
+     * Creates a new parser that will read the tokens from the given lexer,
+     * treating member paths under any namespace in {@code flatNamespaces}
+     * (matched case-insensitively) as a single flat property name.
+     *
+     * @param lexer          The lexer
+     * @param flatNamespaces Namespaces whose dotted member paths stay flat
+     * @return The created parser
+     * @throws IOException If parser initialization fails.
+     * @since 6.2.0
+     */
+    static @NotNull MolangParser parser(final @NotNull MolangLexer lexer, final @NotNull Set<String> flatNamespaces) throws IOException {
+        return new MolangParserImpl(lexer, flatNamespaces);
     }
 
     /**
@@ -148,9 +173,23 @@ public sealed interface MolangParser extends Closeable permits MolangParserImpl 
      * @since 3.0.0
      */
     static @NotNull MolangParser parser(final @NotNull Reader reader) throws IOException {
-        return parser(MolangLexer.lexer(reader));
+        return parser(reader, RESOURCE_NAMESPACES);
     }
 
+    /**
+     * Creates a new parser that will read the tokens from the given reader,
+     * treating member paths under any namespace in {@code flatNamespaces}
+     * (matched case-insensitively) as a single flat property name.
+     *
+     * @param reader         The reader
+     * @param flatNamespaces Namespaces whose dotted member paths stay flat
+     * @return The created parser
+     * @throws IOException If parser initialization fails.
+     * @since 6.2.0
+     */
+    static @NotNull MolangParser parser(final @NotNull Reader reader, final @NotNull Set<String> flatNamespaces) throws IOException {
+        return parser(MolangLexer.lexer(reader), flatNamespaces);
+    }
 
     /**
      * Creates a new parser that will read the tokens from
@@ -162,7 +201,22 @@ public sealed interface MolangParser extends Closeable permits MolangParserImpl 
      * @since 3.0.0
      */
     static @NotNull MolangParser parser(final @NotNull String string) throws IOException {
-        return parser(MolangLexer.lexer(string));
+        return parser(string, RESOURCE_NAMESPACES);
+    }
+
+    /**
+     * Creates a new parser that will read the tokens from the given string,
+     * treating member paths under any namespace in {@code flatNamespaces}
+     * (matched case-insensitively) as a single flat property name.
+     *
+     * @param string         The string
+     * @param flatNamespaces Namespaces whose dotted member paths stay flat
+     * @return The created parser
+     * @throws IOException If parser initialization fails.
+     * @since 6.2.0
+     */
+    static @NotNull MolangParser parser(final @NotNull String string, final @NotNull Set<String> flatNamespaces) throws IOException {
+        return parser(MolangLexer.lexer(string), flatNamespaces);
     }
 
     /**
@@ -174,7 +228,22 @@ public sealed interface MolangParser extends Closeable permits MolangParserImpl 
      * @since 3.0.0
      */
     static @NotNull List<Expression> parseAll(final @NotNull Reader reader) throws IOException {
-        try (MolangParser parser = parser(reader)) {
+        return parseAll(reader, RESOURCE_NAMESPACES);
+    }
+
+    /**
+     * Parses all the expressions from the given reader, treating member paths
+     * under any namespace in {@code flatNamespaces} (matched case-insensitively)
+     * as a single flat property name.
+     *
+     * @param reader         The reader.
+     * @param flatNamespaces Namespaces whose dotted member paths stay flat.
+     * @return The emitted expressions.
+     * @throws IOException If reading or parsing fails.
+     * @since 6.2.0
+     */
+    static @NotNull List<Expression> parseAll(final @NotNull Reader reader, final @NotNull Set<String> flatNamespaces) throws IOException {
+        try (MolangParser parser = parser(reader, flatNamespaces)) {
             return parser.parseAll();
         }
     }
@@ -188,7 +257,22 @@ public sealed interface MolangParser extends Closeable permits MolangParserImpl 
      * @since 3.0.0
      */
     static @NotNull List<Expression> parseAll(final @NotNull String string) throws IOException {
-        try (MolangParser parser = parser(string)) {
+        return parseAll(string, RESOURCE_NAMESPACES);
+    }
+
+    /**
+     * Parses the provided string, treating member paths under any namespace in
+     * {@code flatNamespaces} (matched case-insensitively) as a single flat
+     * property name.
+     *
+     * @param string         The string.
+     * @param flatNamespaces Namespaces whose dotted member paths stay flat.
+     * @return The emitted expressions.
+     * @throws IOException If reading or parsing fails.
+     * @since 6.2.0
+     */
+    static @NotNull List<Expression> parseAll(final @NotNull String string, final @NotNull Set<String> flatNamespaces) throws IOException {
+        try (MolangParser parser = parser(string, flatNamespaces)) {
             return parser.parseAll();
         }
     }

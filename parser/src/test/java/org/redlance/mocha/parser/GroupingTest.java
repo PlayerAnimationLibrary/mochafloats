@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.redlance.mocha.parser.ast.*;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -113,6 +115,68 @@ class GroupingTest {
         for (final String code : new String[]{".", ". 5", ".a", "v.a = .;", ".5.3", ".5e", ".5foo"}) {
             assertThrows(ParseException.class, () -> MolangParser.parseAll(code), code);
         }
+    }
+
+    @Test
+    void resource_aliases_are_flat_names() throws ParseException {
+        // Bedrock render controllers name entity textures, geometries and materials with flat aliases
+        assertCreateTree("Texture.num.0", new AccessExpression(new IdentifierExpression("Texture"), "num.0"));
+        assertCreateTree("Geometry.hologram.digit.1", new AccessExpression(new IdentifierExpression("Geometry"), "hologram.digit.1"));
+        assertCreateTree("material.evoker.v1.8", new AccessExpression(new IdentifierExpression("material"), "evoker.v1.8"));
+        assertCreateTree("Texture.num.00", new AccessExpression(new IdentifierExpression("Texture"), "num.00"));
+        assertCreateTree("Texture.num.1.5", new AccessExpression(new IdentifierExpression("Texture"), "num.1.5"));
+        assertCreateTree("Texture.default", new AccessExpression(new IdentifierExpression("Texture"), "default"));
+        assertCreateTree("Texture.0", new AccessExpression(new IdentifierExpression("Texture"), "0"));
+        // segments are read raw, so float suffixes, scientific notation and keywords stay intact
+        assertCreateTree("Texture.num.0f", new AccessExpression(new IdentifierExpression("Texture"), "num.0f"));
+        assertCreateTree("Texture.num.0final", new AccessExpression(new IdentifierExpression("Texture"), "num.0final"));
+        assertCreateTree("Texture.num.1e", new AccessExpression(new IdentifierExpression("Texture"), "num.1e"));
+        assertCreateTree("Texture.num.1e-2", new BinaryExpression(BinaryExpression.Op.SUB,
+                new AccessExpression(new IdentifierExpression("Texture"), "num.1e"), FloatExpression.of(2)));
+        assertCreateTree("Texture.num.1e+2", new BinaryExpression(BinaryExpression.Op.ADD,
+                new AccessExpression(new IdentifierExpression("Texture"), "num.1e"), FloatExpression.of(2)));
+        assertCreateTree("Texture.true", new AccessExpression(new IdentifierExpression("Texture"), "true"));
+        assertCreateTree("Texture.num.return", new AccessExpression(new IdentifierExpression("Texture"), "num.return"));
+        assertCreateTree("q.a ? Texture.num.0 : Texture.num.1", new TernaryConditionalExpression(
+                access("q", "a"),
+                new AccessExpression(new IdentifierExpression("Texture"), "num.0"),
+                new AccessExpression(new IdentifierExpression("Texture"), "num.1")
+        ));
+        // an alias ends where its parts stop touching
+        assertCreateTree("Texture.num + 1", new BinaryExpression(BinaryExpression.Op.ADD,
+                new AccessExpression(new IdentifierExpression("Texture"), "num"), FloatExpression.ONE));
+        assertCreateTree("Texture + 1", new BinaryExpression(BinaryExpression.Op.ADD,
+                new IdentifierExpression("Texture"), FloatExpression.ONE));
+        // malformed aliases with missing segments, trailing/double dots, or spaces
+        for (final String code : new String[]{
+                "Texture.",
+                "Texture.num.",
+                "Texture.num..0",
+                "Texture.num.0.+1",
+                "Texture. num.0",
+                "Texture.num .0",
+                "v.num.0"
+        }) {
+            assertThrows(ParseException.class, () -> MolangParser.parseAll(code), code);
+        }
+        // other identifiers keep nested members
+        assertCreateTree("v.a.b", new AccessExpression(access("v", "a"), "b"));
+        assertCreateTree("v.texture.a.b", new AccessExpression(new AccessExpression(access("v", "texture"), "a"), "b"));
+    }
+
+    @Test
+    void flat_namespaces_are_configurable() throws IOException {
+        // passing Set.of() disables flat parsing so texture.a.b stays nested
+        assertEquals(
+                List.of(new AccessExpression(access("texture", "a"), "b")),
+                MolangParser.parseAll("texture.a.b", Set.of())
+        );
+        assertThrows(ParseException.class, () -> MolangParser.parseAll("Texture.num.0", Set.of()));
+        // custom namespaces (matched case-insensitively) can be added
+        assertEquals(
+                List.of(new AccessExpression(new IdentifierExpression("Custom"), "foo.0")),
+                MolangParser.parseAll("Custom.foo.0", Set.of("CUSTOM"))
+        );
     }
 
     @Test

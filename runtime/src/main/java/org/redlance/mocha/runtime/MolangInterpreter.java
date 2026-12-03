@@ -46,6 +46,7 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -70,6 +71,7 @@ public final class MolangInterpreter<T> {
     private boolean warnOnReflectiveFunctionUsage;
     private long evaluationLimit;
     private Consumer<@NotNull MolangEvaluationLimitException> evaluationLimitHandler;
+    private @NotNull Set<String> flatNamespaces = MolangParser.RESOURCE_NAMESPACES;
 
     public MolangInterpreter(final @Nullable T entity, final @NotNull Scope scope) {
         this.entity = entity;
@@ -213,7 +215,7 @@ public final class MolangInterpreter<T> {
     public float eval(final @NotNull Reader source, final @Nullable Consumer<Scope> scopeConsumer) {
         final List<Expression> parsed;
         try {
-            parsed = MolangParser.parseAll(source);
+            parsed = MolangParser.parseAll(source, flatNamespaces);
         } catch (final ParseException e) {
             if (parseExceptionHandler != null) parseExceptionHandler.accept(e);
             return 0F;
@@ -263,7 +265,7 @@ public final class MolangInterpreter<T> {
     public @NotNull Supplier<@NotNull Float> prepareEval(final @NotNull Reader reader, final @Nullable Consumer<Scope> scopeConsumer) {
         final List<Expression> parsed;
         try {
-            parsed = MolangParser.parseAll(reader);
+            parsed = MolangParser.parseAll(reader, flatNamespaces);
         } catch (final ParseException e) {
             if (parseExceptionHandler != null) parseExceptionHandler.accept(e);
             return () -> 0F;
@@ -457,6 +459,30 @@ public final class MolangInterpreter<T> {
     @Contract("_ -> this")
     public @NotNull MolangInterpreter<T> handleEvaluationLimit(final @Nullable Consumer<@NotNull MolangEvaluationLimitException> handler) {
         this.evaluationLimitHandler = handler;
+        return this;
+    }
+
+    /**
+     * Namespaces whose dotted member paths are parsed as a single flat name
+     * (default: {@link MolangParser#RESOURCE_NAMESPACES}).
+     *
+     * @since 6.2.0
+     */
+    public @NotNull Set<String> flatNamespaces() {
+        return flatNamespaces;
+    }
+
+    /**
+     * Sets the namespaces whose dotted member paths are parsed as a single flat
+     * property name when parsing source strings or readers (matched
+     * case-insensitively). Pass {@link Set#of()} to disable flat parsing.
+     *
+     * @return This interpreter instance.
+     * @since 6.2.0
+     */
+    @Contract("_ -> this")
+    public @NotNull MolangInterpreter<T> flatNamespaces(final @NotNull Set<String> flatNamespaces) {
+        this.flatNamespaces = Set.copyOf(requireNonNull(flatNamespaces, "flatNamespaces"));
         return this;
     }
 

@@ -24,6 +24,7 @@
 package org.redlance.mocha.lexer;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -65,6 +66,37 @@ final class MolangLexerImpl implements MolangLexer {
     @Override
     public @NotNull Token next() throws IOException {
         return token = next0();
+    }
+
+    @Override
+    public @Nullable Token nextFlatMember() throws IOException {
+        if (next != '.') {
+            return null;
+        }
+
+        int c = read(); // skip '.'
+        final int start = cursor.index();
+        if (!Characters.isValidForWordContinuation(c)) {
+            return token = new Token(TokenKind.ERROR, "Unexpected token, expected a valid field token", start, cursor.index());
+        }
+
+        final StringBuilder alias = new StringBuilder();
+        while (true) {
+            while (Characters.isValidForWordContinuation(c)) {
+                alias.appendCodePoint(c);
+                c = read();
+            }
+            if (c != '.') {
+                break;
+            }
+            c = read();
+            if (!Characters.isValidForWordContinuation(c)) {
+                return token = new Token(TokenKind.ERROR, "Unexpected token, expected a valid field token", start, cursor.index());
+            }
+            alias.append('.');
+        }
+
+        return token = new Token(TokenKind.IDENTIFIER, alias.toString(), start, cursor.index());
     }
 
     @Override

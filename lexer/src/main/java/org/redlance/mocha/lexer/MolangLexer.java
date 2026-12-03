@@ -25,6 +25,7 @@ package org.redlance.mocha.lexer;
 
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -156,6 +157,19 @@ public sealed interface MolangLexer extends Closeable permits MolangLexerImpl {
      * @since 3.0.0
      */
     @NotNull Token next() throws IOException;
+
+    /**
+     * If the next character is {@code '.'}, consumes it and reads a flat
+     * dot-separated member name (such as {@code num.0} or {@code evoker.v1.8})
+     * without applying float-literal or keyword rules to its segments.
+     *
+     * @return An {@link TokenKind#IDENTIFIER} token holding the flat name, an
+     *         {@link TokenKind#ERROR} token if the name is malformed (e.g.
+     *         trailing or repeated dot), or {@code null} if the next character
+     *         is not {@code '.'}.
+     */
+    @ApiStatus.Internal
+    @Nullable Token nextFlatMember() throws IOException;
 
     /**
      * Reads all the tokens until it finds a {@link TokenKind#EOF}.
