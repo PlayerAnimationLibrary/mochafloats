@@ -80,6 +80,13 @@ final class MolangParserImpl implements MolangParser {
                 // wrapped expression: (expression)
                 Expression expression = MolangParserImpl.parseCompoundExpression(lexer, 0, depth + 1);
                 token = lexer.current();
+                if (token.kind() == TokenKind.SEMICOLON) {
+                    // a statement list: Bedrock runs "(v.a = 1; v.b = 2;)" like the
+                    // execution scope "{ v.a = 1; v.b = 2; }"
+                    final List<Expression> statements = new ArrayList<>();
+                    if (expression != null) statements.add(expression);
+                    return parseScopeRest(lexer, statements, TokenKind.RPAREN, depth);
+                }
                 if (token.kind() != TokenKind.RPAREN) {
                     throw new ParseException("Non closed expression", lexer.cursor());
                 }
@@ -87,36 +94,7 @@ final class MolangParserImpl implements MolangParser {
                 return expression;
             case LBRACE:
                 lexer.next();
-                List<Expression> expressions = new ArrayList<>();
-                while (true) {
-                    // empty statements are skipped, like Bedrock does with "{ v.a = 1;; }"
-                    while (lexer.current().kind() == TokenKind.SEMICOLON) {
-                        lexer.next();
-                    }
-                    // "{}" and a semicolon after the last statement, as in "{ v.a = 1; }"
-                    if (lexer.current().kind() == TokenKind.RBRACE) {
-                        lexer.next();
-                        break;
-                    }
-                    Expression compoundExpression = MolangParserImpl.parseCompoundExpression(lexer, 0, depth + 1);
-                    if (compoundExpression != null) expressions.add(compoundExpression);
-                    token = lexer.current();
-                    if (token.kind() == TokenKind.RBRACE) {
-                        lexer.next();
-                        break;
-                    } else if (token.kind() == TokenKind.EOF) {
-                        // end reached but not closed yet, huh?
-                        throw new ParseException("Found the end before the execution scope closing token", lexer.cursor());
-                    } else if (token.kind() == TokenKind.ERROR) {
-                        throw new ParseException("Found an invalid token (error): " + token.value(), lexer.cursor());
-                    } else {
-                        if (token.kind() != TokenKind.SEMICOLON) {
-                            throw new ParseException("Missing semicolon", lexer.cursor());
-                        }
-                        lexer.next();
-                    }
-                }
-                return new ExecutionScopeExpression(expressions);
+                return parseScopeRest(lexer, new ArrayList<>(), TokenKind.RBRACE, depth);
             case BREAK:
                 lexer.next();
                 return new StatementExpression(StatementExpression.Op.BREAK);
@@ -172,6 +150,45 @@ final class MolangParserImpl implements MolangParser {
             throw new ParseException("Found error token: " + token.value(), lexer.cursor());
         }
         throw new ParseException("Expected an expression, but found " + token.kind(), lexer.cursor());
+    }
+
+    //
+    // Parses the statements of an execution scope until its closing token,
+    // after the opening token and the statements already in "expressions"
+    //
+    private static @NotNull Expression parseScopeRest(
+            final @NotNull MolangLexer lexer,
+            final @NotNull List<Expression> expressions,
+            final @NotNull TokenKind closing,
+            final int depth
+    ) throws IOException {
+        while (true) {
+            // empty statements are skipped, like Bedrock does with "{ v.a = 1;; }"
+            while (lexer.current().kind() == TokenKind.SEMICOLON) {
+                lexer.next();
+            }
+            // "{}" and a semicolon after the last statement, as in "{ v.a = 1; }"
+            if (lexer.current().kind() == closing) {
+                lexer.next();
+                break;
+            }
+            Expression compoundExpression = MolangParserImpl.parseCompoundExpression(lexer, 0, depth + 1);
+            if (compoundExpression != null) expressions.add(compoundExpression);
+            final Token token = lexer.current();
+            if (token.kind() == closing) {
+                lexer.next();
+                break;
+            } else if (token.kind() == TokenKind.EOF) {
+                // end reached but not closed yet, huh?
+                throw new ParseException("Found the end before the execution scope closing token", lexer.cursor());
+            } else if (token.kind() == TokenKind.ERROR) {
+                throw new ParseException("Found an invalid token (error): " + token.value(), lexer.cursor());
+            } else if (token.kind() != TokenKind.SEMICOLON) {
+                throw new ParseException("Missing semicolon", lexer.cursor());
+            }
+            lexer.next();
+        }
+        return new ExecutionScopeExpression(expressions);
     }
 
     //

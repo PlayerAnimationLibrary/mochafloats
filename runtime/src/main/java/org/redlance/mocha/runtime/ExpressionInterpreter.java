@@ -211,6 +211,10 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
         return scope;
     }
 
+    public boolean hasReturnValue() {
+        return this.returnValue != null;
+    }
+
     public @Nullable Value popReturnValue() {
         final Value val = this.returnValue;
         this.returnValue = null;
@@ -352,10 +356,13 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
             context.charge(1);
             for (Expression expression : expressions) {
                 // eval expression, ignore result
-                context.eval(expression);
+                final Value value = context.eval(expression);
+                if (expression instanceof ExecutionScopeExpression && value instanceof Function<?> block) {
+                    ((Function<T>) block).evaluate(context);
+                }
 
-                // check for return values
-                if (context.flag() != null) {
+                // check for break, continue, or return
+                if (context.flag() != null || (context instanceof ExpressionInterpreter<?> interp && interp.hasReturnValue())) {
                     break;
                 }
             }

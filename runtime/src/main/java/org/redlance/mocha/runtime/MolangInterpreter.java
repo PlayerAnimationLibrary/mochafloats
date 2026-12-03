@@ -29,11 +29,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.redlance.mocha.parser.MolangParser;
 import org.redlance.mocha.parser.ParseException;
+import org.redlance.mocha.parser.ast.ExecutionScopeExpression;
 import org.redlance.mocha.parser.ast.Expression;
 import org.redlance.mocha.parser.ast.FloatExpression;
 import org.redlance.mocha.runtime.binding.Binding;
 import org.redlance.mocha.runtime.binding.JavaObjectBinding;
 import org.redlance.mocha.runtime.standard.MochaMath;
+import org.redlance.mocha.runtime.value.Function;
 import org.redlance.mocha.runtime.value.MutableObjectBinding;
 import org.redlance.mocha.runtime.value.NumberValue;
 import org.redlance.mocha.runtime.value.ObjectValue;
@@ -169,6 +171,9 @@ public final class MolangInterpreter<T> {
         try {
             for (final Expression expression : expressions) {
                 lastResult = expression.visit(evaluator);
+                if (expression instanceof ExecutionScopeExpression && lastResult instanceof Function<?> block) {
+                    lastResult = Value.of(((Function<T>) block).evaluate(evaluator));
+                }
                 final Value returnValue = evaluator.popReturnValue();
                 if (returnValue != null) {
                     lastResult = returnValue;

@@ -90,6 +90,29 @@ class GroupingTest {
         assertEquals(MolangParser.parseAll("{ v.a = 1; }"), MolangParser.parseAll("{ ; v.a = 1;; }"));
     }
 
+    @Test
+    void parenthesized_statement_lists_are_execution_scopes() throws ParseException {
+        // Bedrock 1.26.66.1 runs these, The Hive's studio lights and vanilla entities use them
+        assertCreateSameTree("v.t ? (v.a = 1; v.b = 2;) : (v.a = 3;)", "v.t ? { v.a = 1; v.b = 2; } : { v.a = 3; }");
+        assertCreateSameTree("(v.g = 1; v.h = 2;)", "{ v.g = 1; v.h = 2; }");
+        assertCreateSameTree("q.done ? (v.scared = 0; return true;) : 0", "q.done ? { v.scared = 0; return true; } : 0");
+        assertCreateSameTree("(v.a = 1;)", "{ v.a = 1; }");
+        // a single wrapped expression is still just that expression
+        assertCreateSameTree("(v.a = 1)", "v.a = 1");
+    }
+
+    @Test
+    void unclosed_statement_lists_are_errors() {
+        // Bedrock 1.26.66.1: "Could not find Right Parenthesis ')' to close section"
+        for (final String code : new String[]{
+                "v.t ? (v.k = 1; v.l = 2; : (v.k = 3;)",
+                "(v.a = 1; v.b = 2;",
+                "(v.a = 1; v.b = 2 v.c = 3;)"
+        }) {
+            assertThrows(ParseException.class, () -> MolangParser.parseAll(code), code);
+        }
+    }
+
     private static String nested(final int depth) {
         final StringBuilder builder = new StringBuilder("v.d = ");
         for (int i = 0; i < depth; i++) builder.append('(');
@@ -115,6 +138,7 @@ class GroupingTest {
         final StringBuilder indices = new StringBuilder("a");
         final StringBuilder chainedCalls = new StringBuilder("a");
         final StringBuilder unaryChainedCalls = new StringBuilder("-a");
+        final StringBuilder nestedScopes = new StringBuilder();
         for (int i = 0; i < 100_000; i++) {
             negations.append('-');
             calls.append("math.abs(");
@@ -123,6 +147,7 @@ class GroupingTest {
             indices.append("[0]");
             chainedCalls.append("()");
             unaryChainedCalls.append("()");
+            nestedScopes.append("(1; ");
         }
         for (final String code : new String[]{
                 nested(100_000),
@@ -132,7 +157,8 @@ class GroupingTest {
                 accesses.toString(),
                 indices.toString(),
                 chainedCalls.toString(),
-                unaryChainedCalls.toString()
+                unaryChainedCalls.toString(),
+                nestedScopes + "1;"
         }) {
             assertThrows(ParseException.class, () -> MolangParser.parseAll(code));
         }
