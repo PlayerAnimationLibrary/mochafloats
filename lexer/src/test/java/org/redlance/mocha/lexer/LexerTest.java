@@ -174,4 +174,23 @@ public class LexerTest {
         assertTokenization("1f2", ERROR);
         assertTokenization("1.5foo + 1", ERROR, PLUS, FLOAT);
     }
+
+    @Test
+    @DisplayName("Decimals without a leading zero tokenize as floats")
+    public void leading_dot_decimals() throws IOException {
+        assertTokenization(".5", FLOAT);
+        assertTokenization(".25 + .25", FLOAT, PLUS, FLOAT);
+        assertTokenization("math.random(-.3, .3)", IDENTIFIER, DOT, IDENTIFIER, LPAREN, SUB, FLOAT, COMMA, FLOAT, RPAREN);
+        assertTokenization(".5f", FLOAT);
+        assertTokenization(".5e1", FLOAT);
+        assertEquals(".5", MolangLexer.tokenizeAll(".5").get(0).value());
+        assertEquals(".5", MolangLexer.tokenizeAll(".5f").get(0).value());
+        assertEquals(".5e1", MolangLexer.tokenizeAll(".5e1").get(0).value());
+
+        // a dot not directly followed by a digit stays DOT, and malformed tails stay ERROR
+        assertTokenization(". 5", DOT, FLOAT);
+        assertTokenization("q.a", IDENTIFIER, DOT, IDENTIFIER);
+        assertTokenization(".5e", ERROR);
+        assertTokenization(".5foo", ERROR);
+    }
 }

@@ -97,6 +97,14 @@ class SemanticsTest {
     }
 
     @Test
+    void decimals_without_a_leading_zero() {
+        // results from a Bedrock Dedicated Server 1.26.66.1 behavior pack
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(0.5F, molang.eval("v.a = .5; return v.a;"));
+        assertEquals(0.5F, molang.eval("v.a2 = .25 + .25; return v.a2;"));
+    }
+
+    @Test
     void only_missing_values_fall_back() {
         final MolangInterpreter<?> molang = MolangInterpreter.standard();
         molang.scope().set("q", new MutableObjectBinding());

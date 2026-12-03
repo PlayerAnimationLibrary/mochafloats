@@ -107,37 +107,7 @@ final class MolangLexerImpl implements MolangLexer {
                 }
             }
 
-            if (c == 'e' || c == 'E') {
-                builder.appendCodePoint(c);
-                c = read();
-
-                if (c == '+' || c == '-') {
-                    builder.appendCodePoint(c);
-                    c = read();
-                }
-
-                if (!Character.isDigit(c)) {
-                    return new Token(TokenKind.ERROR, "Malformed floating point literal", start, cursor.index());
-                }
-
-                do {
-                    builder.appendCodePoint(c);
-                } while (Character.isDigit(c = read()));
-            }
-
-            if (c == 'f' || c == 'F') {
-                // a C-style float suffix, as in "1.5f" from vanilla animation controllers,
-                // Bedrock reads it as the same number
-                c = read();
-                if (Characters.isValidForWordContinuation(c)) {
-                    while (Characters.isValidForWordContinuation(read())) {
-                        // consume the rest of the malformed suffix
-                    }
-                    return new Token(TokenKind.ERROR, "Malformed floating point literal", start, cursor.index());
-                }
-            }
-
-            return new Token(TokenKind.FLOAT, builder.toString(), start, cursor.index());
+            return finishNumber(start, builder, c);
         } else if (Characters.isValidForWordStart(c)) { // [A-z_]
             // may be an identifier or a keyword
             StringBuilder builder = new StringBuilder();
@@ -281,7 +251,20 @@ final class MolangLexerImpl implements MolangLexer {
                 case '*': tokenKind = TokenKind.STAR; break;
                 case '+': tokenKind = TokenKind.PLUS; break;
                 case ',': tokenKind = TokenKind.COMMA; break;
-                case '.': tokenKind = TokenKind.DOT; break;
+                case '.': {
+                    c1 = read();
+                    if (Character.isDigit(c1)) {
+                        // a decimal without its leading zero, as in ".5"
+                        StringBuilder builder = new StringBuilder(8);
+                        builder.append('.');
+                        do {
+                            builder.appendCodePoint(c1);
+                        } while (Character.isDigit(c1 = read()));
+                        return finishNumber(start, builder, c1);
+                    }
+                    tokenKind = TokenKind.DOT;
+                    break;
+                }
                 case '(': tokenKind = TokenKind.LPAREN; break;
                 case ')': tokenKind = TokenKind.RPAREN; break;
                 case '{': tokenKind = TokenKind.LBRACE; break;
@@ -312,6 +295,40 @@ final class MolangLexerImpl implements MolangLexer {
 
             return new Token(tokenKind, value, start, cursor.index());
         }
+    }
+
+    private @NotNull Token finishNumber(final int start, final @NotNull StringBuilder builder, int c) throws IOException {
+        if (c == 'e' || c == 'E') {
+            builder.appendCodePoint(c);
+            c = read();
+
+            if (c == '+' || c == '-') {
+                builder.appendCodePoint(c);
+                c = read();
+            }
+
+            if (!Character.isDigit(c)) {
+                return new Token(TokenKind.ERROR, "Malformed floating point literal", start, cursor.index());
+            }
+
+            do {
+                builder.appendCodePoint(c);
+            } while (Character.isDigit(c = read()));
+        }
+
+        if (c == 'f' || c == 'F') {
+            // a C-style float suffix, as in "1.5f" from vanilla animation controllers,
+            // Bedrock reads it as the same number
+            c = read();
+            if (Characters.isValidForWordContinuation(c)) {
+                while (Characters.isValidForWordContinuation(read())) {
+                    // consume the rest of the malformed suffix
+                }
+                return new Token(TokenKind.ERROR, "Malformed floating point literal", start, cursor.index());
+            }
+        }
+
+        return new Token(TokenKind.FLOAT, builder.toString(), start, cursor.index());
     }
 
     private int read() throws IOException {
