@@ -5,7 +5,7 @@ plugins {
 dependencies {
     api project(":runtime")
 
-    testImplementation("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
+    testImplementation("org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
 }
 
 // the compiler uses the ClassFile API, which is Java 24+
