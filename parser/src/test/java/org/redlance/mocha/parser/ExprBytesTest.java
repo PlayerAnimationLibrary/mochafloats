@@ -82,4 +82,25 @@ class ExprBytesTest {
         VarIntUtils.writeVarInt(buf, Integer.MAX_VALUE); // more expressions than any list can hold
         assertThrows(IndexOutOfBoundsException.class, () -> ExprBytesUtils.readExpressions(buf));
     }
+
+    @Test
+    void deeply_nested_packet_is_rejected() {
+        final ByteBuf buf = Unpooled.buffer();
+        for (int i = 0; i < 20_000; i++) {
+            buf.writeByte(0); // UnaryExpression
+            buf.writeByte(0); // LOGICAL_NEGATION
+        }
+        buf.writeByte(5); // FloatExpression
+        buf.writeFloat(1F);
+        assertThrows(IllegalArgumentException.class, () -> ExprBytesUtils.readExpression(buf));
+    }
+
+    @Test
+    void max_parser_depth_round_trips() throws IOException {
+        final StringBuilder code = new StringBuilder();
+        for (int i = 0; i < 250; i++) code.append("math.abs(");
+        code.append('1');
+        for (int i = 0; i < 250; i++) code.append(')');
+        assertRoundTrip(code.toString());
+    }
 }
