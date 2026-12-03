@@ -156,4 +156,22 @@ public class LexerTest {
         assertTokenization("array.accessing[atIndex[0]] = 1", IDENTIFIER, DOT, IDENTIFIER, LBRACKET, IDENTIFIER, LBRACKET, FLOAT, RBRACKET, RBRACKET, EQ, FLOAT);
     }
 
+    @Test
+    @DisplayName("Float suffixes belong to the number")
+    public void float_suffixes() throws IOException {
+        // vanilla animation controllers write "1.5f" and "0.0f", Bedrock 1.26.66.1 reads "2f" and "0.0F" too
+        assertTokenization("q.is_baby ? 1.5f : 1.0f", IDENTIFIER, DOT, IDENTIFIER, QUES, FLOAT, COLON, FLOAT);
+        assertTokenization("math.clamp(v.a, 0.0, 1.0f);", IDENTIFIER, DOT, IDENTIFIER, LPAREN, IDENTIFIER, DOT, IDENTIFIER,
+                COMMA, FLOAT, COMMA, FLOAT, RPAREN, SEMICOLON);
+        assertTokenization("2f+0.0F", FLOAT, PLUS, FLOAT);
+        assertEquals("1.5", MolangLexer.tokenizeAll("1.5f").get(0).value());
+        assertEquals("2", MolangLexer.tokenizeAll("2F").get(0).value());
+        assertEquals("1e3", MolangLexer.tokenizeAll("1e3f").get(0).value());
+
+        // trailing letters/digits after the suffix are malformed, not a separate identifier
+        assertTokenization("1.5ff", ERROR);
+        assertTokenization("1.5foo", ERROR);
+        assertTokenization("1f2", ERROR);
+        assertTokenization("1.5foo + 1", ERROR, PLUS, FLOAT);
+    }
 }

@@ -73,6 +73,16 @@ class SemanticsTest {
     }
 
     @Test
+    void float_suffixes_are_ignored() {
+        // results from a Bedrock Dedicated Server 1.26.66.1 behavior pack
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(1.5F, molang.eval("v.b = 1.5f; return v.b;"));
+        assertEquals(2F, molang.eval("v.b2 = 2f + 0.0F; return v.b2;"));
+        assertEquals(1.5F, molang.eval("1 ? 1.5f : 1.0f"));
+        assertEquals(0.25F, molang.eval("0.25 - 0 * 0.01f"));
+    }
+
+    @Test
     void only_missing_values_fall_back() {
         final MolangInterpreter<?> molang = MolangInterpreter.standard();
         molang.scope().set("q", new MutableObjectBinding());
