@@ -400,9 +400,9 @@ final class MolangParserImpl implements MolangParser {
         }
 
         lexer.next();
-        // assignment takes everything on its right, so "v.x = a ? 1 : 2" assigns the
-        // conditional and "v.a = v.b = 1" assigns both, the other operators group from the left
-        final int rightPrecedence = op == BinaryExpression.Op.ASSIGN ? precedence - 1 : precedence;
+        // a right-associative operator takes everything on its right: "v.x = a ? 1 : 2" assigns the conditional,
+        // "v.a = v.b = 1" assigns both and "v.p ?? 0 ? 2 : 3" falls back to the conditional
+        final int rightPrecedence = op.rightAssociative() ? precedence - 1 : precedence;
         Expression compoundExpression = parseCompoundExpression(rightPrecedence, depth + 1);
         if (compoundExpression == null || left == null) return null;
         return new BinaryExpression(op, left, compoundExpression);

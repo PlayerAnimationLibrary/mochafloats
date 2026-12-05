@@ -130,20 +130,15 @@ public final class BinaryExpression implements Expression {
         return parenthesize(left, leftNeedsParentheses()) + op + parenthesize(right, rightNeedsParentheses());
     }
 
-    // "=" and "?" take everything on their right, the other operators group from the left
-    private boolean rightAssociative() {
-        return op == Op.ASSIGN || op == Op.CONDITIONAL;
-    }
-
     // parentheses are only printed where the parser would otherwise group differently
     boolean leftNeedsParentheses() {
         final int leftPrecedence = printPrecedence(left);
-        return leftPrecedence < op.precedence() || (rightAssociative() && leftPrecedence == op.precedence());
+        return leftPrecedence < op.precedence() || (op.rightAssociative() && leftPrecedence == op.precedence());
     }
 
     boolean rightNeedsParentheses() {
         final int rightPrecedence = printPrecedence(right);
-        return rightPrecedence < op.precedence() || (!rightAssociative() && rightPrecedence == op.precedence());
+        return rightPrecedence < op.precedence() || (!op.rightAssociative() && rightPrecedence == op.precedence());
     }
 
     // how tightly an expression binds when printed, everything but the operators binds tightest
@@ -190,7 +185,7 @@ public final class BinaryExpression implements Expression {
         MUL("*", 1000),
         DIV("/", 1000),
         ARROW("->", 2000),
-        NULL_COALESCE("??", 2),
+        NULL_COALESCE("??", 1),
         ASSIGN("=", 1),
         CONDITIONAL("?", 1),
         EQ("==", 500),
@@ -207,6 +202,12 @@ public final class BinaryExpression implements Expression {
         @ApiStatus.Internal
         public int precedence() {
             return precedence;
+        }
+
+        // "=", "?" and, as in Bedrock, "??" take everything on their right, the other operators group from the left
+        @ApiStatus.Internal
+        public boolean rightAssociative() {
+            return this == ASSIGN || this == CONDITIONAL || this == NULL_COALESCE;
         }
 
         @Override

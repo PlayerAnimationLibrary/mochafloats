@@ -55,6 +55,8 @@ class PrintRoundTripTest {
         assertEquals("1-2-3", print("(1 - 2) - 3"));
         assertEquals("math.abs(1-(2-3))", print("math.abs(1 - (2 - 3))"));
         assertEquals("(v.a??2)+1", print("(v.a ?? 2) + 1"));
+        assertEquals("v.p??0?2:3", print("v.p ?? (0 ? 2 : 3)"));
+        assertEquals("(v.p??0)?2:3", print("(v.p ?? 0) ? 2 : 3"));
         assertEquals("v.x=1?5:6", print("v.x = (1 ? 5 : 6)"));
         assertEquals("(v.x=1)?5:6", print("(v.x = 1) ? 5 : 6"));
         assertEquals("1?2:3?4:5", print("1 ? 2 : (3 ? 4 : 5)"));

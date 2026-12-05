@@ -73,6 +73,12 @@ class GroupingTest {
     }
 
     @Test
+    void null_coalescing_takes_the_whole_conditional() throws ParseException {
+        // a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05: "v.p = 5; v.p ?? 0 ? 2 : 3" gives 5
+        assertCreateSameTree("v.p ?? (0 ? 2 : 3)", "v.p ?? 0 ? 2 : 3");
+    }
+
+    @Test
     void incomplete_scripts_are_errors() {
         for (final String code : new String[]{
                 "1 +",
