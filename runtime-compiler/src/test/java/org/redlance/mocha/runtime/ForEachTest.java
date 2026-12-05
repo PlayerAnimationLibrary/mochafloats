@@ -45,6 +45,22 @@ class ForEachTest {
         assertEquals(98, result);
     }
 
+    @Test
+    void the_variable_is_assigned_like_an_assignment() {
+        // as "t.a.age = 18" creates t.a, so does a for_each variable on that path
+        final String code = String.join("\n",
+                "v.sum = 0;",
+                "for_each(t.a.age, query.list_ages(), {",
+                "    v.sum = v.sum + t.a.age;",
+                "});",
+                "return v.sum;");
+
+        final MochaEngine<?> engine = MochaEngine.createStandard();
+        engine.interpreter().bind(QueryImpl.class);
+
+        assertEquals(98F, engine.interpreter().eval(code));
+    }
+
     @Binding({"query", "q"})
     public static final class QueryImpl {
         @Binding("list_ages")

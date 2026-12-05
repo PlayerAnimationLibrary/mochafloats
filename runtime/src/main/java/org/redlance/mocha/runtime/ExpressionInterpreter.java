@@ -93,11 +93,8 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
                 // but not:
                 //      x = 1
                 //      i = 2
-                if (a instanceof AccessExpression) {
-                    final AccessExpression access = (AccessExpression) a;
-                    if (evaluator.assignmentTarget(access.object()) instanceof MutableObjectBinding object) {
-                        object.set(access.property(), val);
-                    }
+                if (a instanceof AccessExpression access) {
+                    evaluator.assign(access, val);
                 }
                 return val;
             },
@@ -276,15 +273,12 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
                 // - array:            Any array
                 // - CallableBinding:  The looped expressions
                 final Expression variableExpr = args.next().expression();
-                if (!(variableExpr instanceof AccessExpression)) {
+                if (!(variableExpr instanceof AccessExpression variableAccess)) {
                     // first argument must be an access expression,
                     // e.g. 'variable.test', 'v.pig', 't.entity' or
                     // 't.entity.location.world'
                     return NumberValue.zero();
                 }
-                final AccessExpression variableAccess = (AccessExpression) variableExpr;
-                final Expression objectExpr = variableAccess.object();
-                final String propertyName = variableAccess.property();
 
                 final Value array = args.next().eval();
                 if (!(array instanceof ArrayValue arrayValue)) {
@@ -298,14 +292,9 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
                 if (expr instanceof Function) {
                     final Function<T> body = (Function<T>) expr;
                     final Iterator<Value> elements = Arrays.asList(values).iterator();
-                    // a loop over the elements, whose body first sets the variable to the next one:
-                    // eval (objectExpr.propertyName = element)
+                    // a loop over the elements, whose body first assigns the next one to the variable
                     loop(values.length, (context, bodyArguments) -> {
-                        final Value element = elements.next();
-                        final Value evaluatedObjectValue = context.eval(objectExpr);
-                        if (evaluatedObjectValue instanceof MutableObjectBinding) {
-                            ((MutableObjectBinding) evaluatedObjectValue).set(propertyName, element);
-                        }
+                        assign(variableAccess, elements.next());
                         return body.evaluate(context, bodyArguments);
                     });
                 }
@@ -393,6 +382,13 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
             return expression.visit(this);
         }
         return property == null ? null : property.value();
+    }
+
+    // target = value: writes the value into the object the target's path leads to, creating the structs on the way
+    private void assign(final @NotNull AccessExpression target, final @NotNull Value value) {
+        if (assignmentTarget(target.object()) instanceof MutableObjectBinding object) {
+            object.set(target.property(), value);
+        }
     }
 
     // the object an assignment writes into, each object on its path giving the next one
