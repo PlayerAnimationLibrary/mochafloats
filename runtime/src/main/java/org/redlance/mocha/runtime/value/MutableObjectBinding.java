@@ -64,6 +64,20 @@ public class MutableObjectBinding implements ObjectValue {
         return true;
     }
 
+    /**
+     * Creates the object when the name holds nothing, as Bedrock
+     * does, so {@code t.pos.x = 5} works without assigning
+     * {@code t.pos} first.
+     */
+    @Override
+    public @Nullable ObjectValue objectToAssign(final @NotNull String name) {
+        if (getProperty(name) != null) {
+            return ObjectValue.super.objectToAssign(name);
+        }
+        final MutableObjectBinding object = new MutableObjectBinding();
+        return set(name, object) ? object : null;
+    }
+
     public void setAllFrom(MutableObjectBinding binding) {
         requireNonNull(binding, "binding");
         if (blocked) {

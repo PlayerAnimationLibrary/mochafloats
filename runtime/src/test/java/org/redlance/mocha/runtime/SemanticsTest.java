@@ -119,6 +119,16 @@ class SemanticsTest {
     }
 
     @Test
+    void assignments_create_the_structs_on_their_path() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(5F, molang.eval("t.pos.x = 5; return t.pos.x;"));
+        assertEquals(5F, molang.eval("t.s.a = 2; t.s.b = 3; return t.s.a + t.s.b;"));
+        assertEquals(7F, molang.eval("t.a.x = 7; t.b = t.a; return t.b.x;"));
+        assertEquals(4F, molang.eval("v.vs.y = 4; return v.vs.y;"));
+    }
+
+    @Test
     void blocks_in_conditionals_run() {
         final MolangInterpreter<?> molang = MolangInterpreter.standard();
         assertEquals(4F, molang.eval("v.w = 0; 1 ? { v.w = 4; } : { v.w = 5; }; return v.w;"));

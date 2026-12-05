@@ -94,9 +94,8 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
                 //      i = 2
                 if (a instanceof AccessExpression) {
                     final AccessExpression access = (AccessExpression) a;
-                    final Value objectValue = access.object().visit(evaluator);
-                    if (objectValue instanceof MutableObjectBinding) {
-                        ((MutableObjectBinding) objectValue).set(access.property(), val);
+                    if (evaluator.assignmentTarget(access.object()) instanceof MutableObjectBinding object) {
+                        object.set(access.property(), val);
                     }
                 }
                 return val;
@@ -389,6 +388,15 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
             return expression.visit(this);
         }
         return property == null ? null : property.value();
+    }
+
+    // the object an assignment writes into, each object on its path giving the next one
+    private @Nullable ObjectValue assignmentTarget(final @NotNull Expression expression) {
+        if (expression instanceof AccessExpression access) {
+            final ObjectValue parent = assignmentTarget(access.object());
+            return parent == null ? null : parent.objectToAssign(access.property());
+        }
+        return expression.visit(this) instanceof ObjectValue object ? object : null;
     }
 
     @Override

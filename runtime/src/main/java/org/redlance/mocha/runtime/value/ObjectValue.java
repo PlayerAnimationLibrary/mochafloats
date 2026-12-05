@@ -62,6 +62,19 @@ public non-sealed interface ObjectValue extends Value {
         return false;
     }
 
+    /**
+     * Returns the object stored under the given name that an
+     * assignment passes through, as {@code t.pos} in
+     * {@code t.pos.x = 5}. This method is CASE-INSENSITIVE.
+     *
+     * @param name The name of the property
+     * @return The object, or null if the property holds none
+     * @since 6.3.0
+     */
+    default @Nullable ObjectValue objectToAssign(final @NotNull String name) {
+        return get(name) instanceof ObjectValue object ? object : null;
+    }
+
     default @NotNull Map<String, ObjectProperty> entries() {
         return Collections.emptyMap();
     }
