@@ -27,7 +27,6 @@ import com.google.j2objc.annotations.J2ObjCIncompatible;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.redlance.mocha.parser.ast.*;
-import org.redlance.mocha.runtime.binding.Binding;
 import org.redlance.mocha.runtime.binding.Entity;
 import org.redlance.mocha.runtime.binding.JavaFieldBinding;
 import org.redlance.mocha.runtime.binding.JavaFunction;
@@ -186,7 +185,13 @@ final class MolangCompilingVisitor implements ExpressionVisitor<CompileVisitResu
                 expression.right().visit(this);  // pushes rhs value to stack
                 expectedType = currentExpectedType;
 
-                codeBuilder.fcmpl();
+                // NaN compares false as in the interpreter: fcmpg pushes 1 for it, which < and <= don't take,
+                // and fcmpl pushes -1, which > and >= don't take (javac picks them the same way)
+                if (op == BinaryExpression.Op.LT || op == BinaryExpression.Op.LTE) {
+                    codeBuilder.fcmpg();
+                } else {
+                    codeBuilder.fcmpl();
+                }
 
                 Label trueLabel = codeBuilder.newLabel();
                 Label end = codeBuilder.newLabel();
@@ -221,8 +226,6 @@ final class MolangCompilingVisitor implements ExpressionVisitor<CompileVisitResu
                     case MUL -> codeBuilder.fmul();
                     default -> addDivision();
                 }
-                // like the interpreter, which never produces NaN or infinities
-                addNormalize(CD_float);
                 return castTo(CD_float, currentExpectedType);
             }
             case CONDITIONAL:
@@ -252,13 +255,6 @@ final class MolangCompilingVisitor implements ExpressionVisitor<CompileVisitResu
         codeBuilder.labelBinding(divide);
         codeBuilder.fdiv();
         codeBuilder.labelBinding(end);
-    }
-
-    // replaces NaN and infinities on the stack with zero, like NumberValue does
-    private void addNormalize(final @NotNull ClassDesc type) {
-        if (type.equals(CD_float) || type.equals(CD_double)) {
-            codeBuilder.invokestatic(classDescOf(NumberValue.class), "normalize", MethodTypeDesc.of(type, type));
-        }
     }
 
     // converts the value on the stack to the type the caller expects, if it expects one
@@ -656,11 +652,6 @@ final class MolangCompilingVisitor implements ExpressionVisitor<CompileVisitResu
                 }
                 return CompileVisitResult.VOID;
             } else {
-                // the interpreter replaces NaN and infinities returned by Java methods with zero
-                final Binding binding = nativeMethod.getDeclaredAnnotation(Binding.class);
-                if (binding == null || !binding.skipChecking()) {
-                    addNormalize(returnTypeDesc);
-                }
                 return castTo(returnTypeDesc, targetType);
             }
         } else {

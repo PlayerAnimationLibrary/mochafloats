@@ -65,6 +65,60 @@ class SemanticsTest {
     }
 
     @Test
+    void sign_of_zero_is_one() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(1F, molang.eval("math.sign(0)"));
+    }
+
+    @Test
+    void min_angle_excludes_180() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(-180F, molang.eval("math.min_angle(180)"));
+        assertEquals(-180F, molang.eval("math.min_angle(540)"));
+        assertEquals(-180F, molang.eval("math.min_angle(-180)"));
+        assertEquals(179.9999F, molang.eval("math.min_angle(-180.0001)"), 1e-4F);
+    }
+
+    @Test
+    void clamp_applies_the_lower_bound_first() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(0F, molang.eval("math.clamp(5, 10, 0)"));
+    }
+
+    @Test
+    void lerprotate_starts_from_the_first_angle() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(-90F, molang.eval("math.lerprotate(0, 180, 0.5)"));
+        assertEquals(-175F, molang.eval("math.lerprotate(-170, 170, 0.25)"));
+        assertEquals(5F, molang.eval("math.lerprotate(10, 350, 0.25)"));
+    }
+
+    @Test
+    void die_roll_truncates_the_roll_count() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(2F, molang.eval("math.die_roll_integer(2.7, 1, 1)"));
+        assertEquals(2F, molang.eval("math.die_roll(2.5, 1, 1)"));
+    }
+
+    @Test
+    void nan_and_infinities_are_kept() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(0F, molang.eval("math.sqrt(-1) == math.sqrt(-1)"));
+        assertEquals(1F, molang.eval("math.sqrt(-1) ? 1 : 2"));
+        assertEquals(1F, molang.eval("math.ln(0) < -1000000"));
+        assertEquals(1F, molang.eval("math.exp(100) > 1000000"));
+        assertTrue(Float.isNaN(molang.eval("math.acos(2)")));
+        assertTrue(Float.isNaN(molang.eval("math.asin(-2)")));
+        assertTrue(Float.isNaN(molang.eval("math.inverse_lerp(5, 5, 5)")));
+    }
+
+    @Test
     void blocks_in_conditionals_run() {
         final MolangInterpreter<?> molang = MolangInterpreter.standard();
         assertEquals(4F, molang.eval("v.w = 0; 1 ? { v.w = 4; } : { v.w = 5; }; return v.w;"));

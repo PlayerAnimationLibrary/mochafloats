@@ -79,11 +79,20 @@ class CompilerSemanticsTest {
         final MochaEngine<?> engine = MochaEngine.createStandard();
         assertEquals(0F, engine.compiler().compile("1 / a", FloatFn.class).get(0));
         assertEquals(0.5F, engine.compiler().compile("1 / a", FloatFn.class).get(2));
-        assertEquals(0F, engine.compiler().compile("math.ln(a)", FloatFn.class).get(0));
-        assertEquals(0F, engine.compiler().compile("math.sqrt(a)", FloatFn.class).get(-1));
-        assertEquals(5F, engine.compiler().compile("math.ln(a) + 5", FloatFn.class).get(0));
-        assertEquals(0F, engine.compiler().compile("a * 3e38", FloatFn.class).get(10));
+        assertEquals(Float.NEGATIVE_INFINITY, engine.compiler().compile("math.ln(a)", FloatFn.class).get(0));
+        assertTrue(Float.isNaN(engine.compiler().compile("math.sqrt(a)", FloatFn.class).get(-1)));
+        assertEquals(Float.NEGATIVE_INFINITY, engine.compiler().compile("math.ln(a) + 5", FloatFn.class).get(0));
+        assertEquals(Float.POSITIVE_INFINITY, engine.compiler().compile("a * 3e38", FloatFn.class).get(10));
         assertEvaluatesAndCompiles(0, "1 / 0");
+    }
+
+    @Test
+    void comparisons_with_nan_are_false() {
+        final MochaEngine<?> engine = MochaEngine.createStandard();
+        for (final String comparison : new String[]{"a < 1", "a <= 1", "a > 1", "a >= 1", "a == a"}) {
+            assertEquals(0F, engine.compiler().compile(comparison, FloatFn.class).get(Float.NaN), comparison);
+        }
+        assertEquals(1F, engine.compiler().compile("a != a", FloatFn.class).get(Float.NaN));
     }
 
     @Test

@@ -80,22 +80,6 @@ public @interface Binding {
     @NotNull String[] value();
 
     /**
-     * Returns whether this binding should be skipped
-     * from the binding checking/normalizing process.
-     *
-     * <p>For example, functions that return a double
-     * value must be checked in order to replace NaN and
-     * Infinity values by zero. If a function already
-     * does that, then it can be skipped from the automatic
-     * process.</p>
-     *
-     * @return Whether this binding should be skipped
-     * from the binding checking/normalizing process.
-     * @since 3.0.0
-     */
-    boolean skipChecking() default false;
-
-    /**
      * (For methods only) Determines if this method is pure or not.
      *
      * <p>A pure method is a method that has the following properties:</p>

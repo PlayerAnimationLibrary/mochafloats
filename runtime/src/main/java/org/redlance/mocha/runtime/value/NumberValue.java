@@ -33,7 +33,7 @@ public final class NumberValue implements Value {
     private final float value;
 
     private NumberValue(final float value) {
-        this.value = normalize(value);
+        this.value = value;
     }
 
     public static @NotNull NumberValue of(final double value) {

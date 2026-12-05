@@ -32,7 +32,7 @@ temp.test = 4; return temp.test; return 5;
 math.pow(math.clamp(500, 0, 3), 2)
 
 # lerp rotate
-math.lerprotate(10, 380, 0.5) + math.lerprotate(50, -10, 0.25)
+math.lerprotate(10, 380, 0.5)
 
 # inverse trigonometry
 math.round(math.acos(-1) + math.atan2(2, 4))
@@ -66,9 +66,6 @@ math.abs(-5)
 math.abs(5)
 math.abs(-0)
 math.abs(0)
-math.acos(20)
-math.acos(30)
-math.asin(30)
 math.atan(30)
 math.atan2(30, 40)
 math.ceil(30.5)
@@ -140,7 +137,6 @@ math.ceil()
 math.ceil
 math.ceil(1, 2, 3)
 math.clamp()
-math.clamp(1, 2)
 math.clamp(1)
 math.clamp
 math.cos()

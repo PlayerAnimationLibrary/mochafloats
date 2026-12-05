@@ -169,18 +169,14 @@ public final class MochaMath implements ObjectValue {
         return (float) StrictMath.sqrt(a);
     }
 
-    private static float radify(float n) {
-        return (((n + 180) % 360) + 180) % 360;
-    }
-
-    @Binding(value = "acos", skipChecking = true, pure = true)
+    @Binding(value = "acos", pure = true)
     public static float acos(final float value) {
-        return (float) NumberValue.normalize(Math.acos(value) / RADIAN);
+        return (float) (Math.acos(value) / RADIAN);
     }
 
-    @Binding(value = "asin", skipChecking = true, pure = true)
+    @Binding(value = "asin", pure = true)
     public static float asin(final float value) {
-        return (float) NumberValue.normalize(Math.asin(value) / RADIAN);
+        return (float) (Math.asin(value) / RADIAN);
     }
 
     @Binding(value = "atan", pure = true)
@@ -193,9 +189,10 @@ public final class MochaMath implements ObjectValue {
         return (float) (Math.atan2(y, x) / RADIAN);
     }
 
+    // the lower bound first, so the upper one wins when min > max as in Bedrock (Math.clamp throws there)
     @Binding(value = "clamp", pure = true)
     public static float clamp(final float value, final float min, final float max) {
-        return Math.max(Math.min(value, max), min);
+        return Math.min(Math.max(value, min), max);
     }
 
     @Binding(value = "copy_sign", pure = true)
@@ -209,21 +206,21 @@ public final class MochaMath implements ObjectValue {
         return (float) Math.cos(value * RADIAN);
     }
 
-    // the sum of "amount" random numbers between low and high
+    // the sum of "amount" random numbers between low and high, the amount truncated as in Bedrock
     @Binding("die_roll")
     public static float dieRoll(final float amount, final float low, final float high) {
         float result = 0;
-        for (long i = 0; i < amount; i++) {
+        for (long rolls = (long) amount; rolls > 0; rolls--) {
             result += random(low, high);
         }
         return result;
     }
 
-    // the sum of "amount" random whole numbers from low to high, both included
+    // the sum of "amount" random whole numbers from low to high, both included, the amount truncated
     @Binding("die_roll_integer")
     public static float dieRollInteger(final float amount, final float low, final float high) {
         int result = 0;
-        for (long i = 0; i < amount; i++) {
+        for (long rolls = (long) amount; rolls > 0; rolls--) {
             result += randomInteger(low, high);
         }
         return result;
@@ -238,7 +235,6 @@ public final class MochaMath implements ObjectValue {
 
     @Binding(value = "inverse_lerp", pure = true)
     public static float inverseLerp(final float start, final float end, final float lerp) {
-        if (start == end) return 0;
         return (lerp - start) / (end - start);
     }
 
@@ -247,32 +243,19 @@ public final class MochaMath implements ObjectValue {
         return start + lerp * (end - start);
     }
 
+    // from start along the shorter arc, neither start nor the result normalised, as in Bedrock
     @Binding(value = "lerprotate", pure = true)
-    public static float lerpRotate(float start, float end, float lerp) {
-        start = radify(start);
-        end = radify(end);
-
-        if (start > end) {
-            // swap
-            float tmp = start;
-            start = end;
-            end = tmp;
-        }
-
-        float diff = end - start;
-        if (diff > 180F) {
-            return radify(end + lerp * (360F - diff));
-        } else {
-            return start + lerp * diff;
-        }
+    public static float lerpRotate(final float start, final float end, final float lerp) {
+        return start + lerp * minAngle(end - start);
     }
 
+    // into [-180, 180) as in Bedrock
     @Binding(value = "min_angle", pure = true)
     public static float minAngle(float angle) {
         // modulo, not a loop: for a large angle its float ULP can exceed 360, so
         // subtracting 360 would never change it and the loop would never end
         angle %= 360;
-        if (angle > 180) angle -= 360;
+        if (angle >= 180) angle -= 360;
         else if (angle < -180) angle += 360;
         return angle;
     }
@@ -296,11 +279,11 @@ public final class MochaMath implements ObjectValue {
         return (int) (low + BOUNDED_RANDOM.nextLong((long) high - low + 1));
     }
 
+    // Math.signum, except that zero gives 1 as in Bedrock
     @Binding(value = "sign", pure = true)
     public static float sign(final float value) {
-        if (value < 0) return -1;
-        if (value > 0) return 1;
-        return 0;
+        final float signum = Math.signum(value);
+        return signum == 0 ? 1 : signum;
     }
 
     @Binding(value = "sin", pure = true)
@@ -316,7 +299,8 @@ public final class MochaMath implements ObjectValue {
 
     @Binding(value = "trunc", pure = true)
     public static float trunc(final float value) {
-        return value - value % 1;
+        // not value - value % 1, which turns an infinity into NaN
+        return value < 0 ? ceil(value) : floor(value);
     }
 
     @Binding(value = "d2r", pure = true)
