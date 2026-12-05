@@ -216,12 +216,15 @@ public final class MochaMath implements ObjectValue {
         return result;
     }
 
-    // the sum of "amount" random whole numbers from low to high, both included, the amount truncated
+    // the sum of "amount" random whole numbers from low to high, both included, the amount and the bounds truncated
+    // as in Bedrock: die_roll_integer(1, 0.5, 3.5) gives 0 to 3
     @Binding("die_roll_integer")
     public static float dieRollInteger(final float amount, final float low, final float high) {
+        final int min = (int) Math.min(low, high);
+        final int max = (int) Math.max(low, high);
         int result = 0;
         for (long rolls = (long) amount; rolls > 0; rolls--) {
-            result += randomInteger(low, high);
+            result += (int) (min + BOUNDED_RANDOM.nextLong((long) max - min + 1));
         }
         return result;
     }
@@ -271,12 +274,13 @@ public final class MochaMath implements ObjectValue {
         return min + RANDOM.nextFloat() * (max - min);
     }
 
-    // from the smaller bound to the bigger one, both included
+    // the floor of a random number from the smaller bound to the bigger one plus 1, clamped between the bounds, as in
+    // Bedrock: random_integer(0.9, 1.1) gives 1 five times in six, 0.9 or 1.1 otherwise
     @Binding("random_integer")
-    public static int randomInteger(final float min, final float max) {
-        final int low = (int) Math.min(min, max);
-        final int high = (int) Math.max(min, max);
-        return (int) (low + BOUNDED_RANDOM.nextLong((long) high - low + 1));
+    public static float randomInteger(final float min, final float max) {
+        final float low = Math.min(min, max);
+        final float high = Math.max(min, max);
+        return clamp(floor(random(low, high + 1)), low, high);
     }
 
     // Math.signum, except that zero gives 1 as in Bedrock

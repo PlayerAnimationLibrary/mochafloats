@@ -27,7 +27,9 @@ import org.junit.jupiter.api.Test;
 import org.redlance.mocha.runtime.value.MutableObjectBinding;
 import org.redlance.mocha.runtime.value.Value;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -103,6 +105,29 @@ class SemanticsTest {
         final MolangInterpreter<?> molang = MolangInterpreter.standard();
         assertEquals(2F, molang.eval("math.die_roll_integer(2.7, 1, 1)"));
         assertEquals(2F, molang.eval("math.die_roll(2.5, 1, 1)"));
+    }
+
+    @Test
+    void die_roll_integer_truncates_its_bounds() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(Set.of(0F, 1F, 2F, 3F), sample(molang, "math.die_roll_integer(1, 0.5, 3.5)"));
+    }
+
+    @Test
+    void random_integer_clamps_the_floor_of_a_random_number() {
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        assertEquals(2.7F, molang.eval("math.random_integer(2.7, 2.7)"));
+        assertEquals(Set.of(1.4F, 2F, 3F, 3.4F), sample(molang, "math.random_integer(1.4, 3.4)"));
+        // the floor of a number in [0.9, 2.1) is 1 five times in six
+        final Map<Float, Integer> counts = new HashMap<>();
+        for (int i = 0; i < SAMPLES; i++) {
+            counts.merge(molang.eval("math.random_integer(0.9, 1.1)"), 1, Integer::sum);
+        }
+        assertEquals(Set.of(0.9F, 1F, 1.1F), counts.keySet(), counts::toString);
+        final int share = counts.get(1F) * 100 / SAMPLES;
+        assertTrue(share >= 75 && share <= 90, counts::toString);
     }
 
     @Test
