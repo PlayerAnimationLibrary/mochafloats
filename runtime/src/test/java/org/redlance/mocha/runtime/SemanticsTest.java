@@ -138,6 +138,15 @@ class SemanticsTest {
     }
 
     @Test
+    void return_in_a_loop_ends_the_expression() {
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        // results from a Bedrock 1.26.60 client, PAL probe add-on, 2026-12-05
+        assertEquals(2F, molang.eval("t.n = 1; loop(3, { t.n = t.n + 1; return t.n; }); return 9;"));
+        // through every loop it is in
+        assertEquals(5F, molang.eval("loop(3, { loop(3, { return 5; }); }); return 1;"));
+    }
+
+    @Test
     void parenthesized_statement_lists_run_like_blocks() {
         // results from a Bedrock Dedicated Server 1.26.66.1 behavior pack
         final MolangInterpreter<?> molang = MolangInterpreter.standard();

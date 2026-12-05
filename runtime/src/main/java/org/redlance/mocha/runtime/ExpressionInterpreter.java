@@ -32,6 +32,7 @@ import org.redlance.mocha.runtime.value.*;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -197,13 +198,15 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
     }
 
     public <R> @NotNull ExpressionInterpreter<R> createChild(final @Nullable R entity) {
-        return new ExpressionInterpreter<>(entity, this.scope, this.budget);
+        final ExpressionInterpreter<R> child = new ExpressionInterpreter<>(entity, this.scope, this.budget);
+        child.warnOnReflectiveFunctionUsage = this.warnOnReflectiveFunctionUsage;
+        return child;
     }
 
     public @NotNull ExpressionInterpreter<T> createChild() {
         // Note that it will have its own returnValue, but same bindings
         // (Should we create new bindings?)
-        return new ExpressionInterpreter<>(this.entity, this.scope, this.budget);
+        return createChild(this.entity);
     }
 
     public @NotNull Scope bindings() {
@@ -263,18 +266,7 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
                 Value expr = args.next().eval();
 
                 if (expr instanceof Function) {
-                    final Function<T> callable = (Function<T>) expr;
-                    for (int i = 0; i < n; i++) {
-                        budget.step();
-                        final ExpressionInterpreter<T> evaluatorThisCall = createChild();
-                        callable.evaluate(evaluatorThisCall);
-                        if (evaluatorThisCall.flag() == StatementExpression.Op.BREAK) {
-                            break;
-                        }
-                        // (not necessary, callable already exits when returnValue
-                        //  is set to any non-null value)
-                        // if (value == StatementExpression.Op.CONTINUE) continue;
-                    }
+                    loop(n, (Function<T>) expr);
                 }
                 return NumberValue.zero();
             } else if ("for_each".equals(identifierName)) {
@@ -295,32 +287,27 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
                 final String propertyName = variableAccess.property();
 
                 final Value array = args.next().eval();
-                final Iterable<Value> arrayIterable;
-                if (array instanceof ArrayValue) {
-                    arrayIterable = Arrays.asList(((ArrayValue) array).values());
-                } else {
-                    // second argument must be an array or iterable
+                if (!(array instanceof ArrayValue arrayValue)) {
+                    // second argument must be an array
                     return NumberValue.zero();
                 }
+                final Value[] values = arrayValue.values();
 
                 final Value expr = args.next().eval();
 
                 if (expr instanceof Function) {
-                    final Function callable = (Function) expr;
-                    for (final Value val : arrayIterable) {
-                        budget.step();
-                        // set 'val' as current value
-                        // eval (objectExpr.propertyName = val)
-                        final Value evaluatedObjectValue = this.eval(objectExpr);
+                    final Function<T> body = (Function<T>) expr;
+                    final Iterator<Value> elements = Arrays.asList(values).iterator();
+                    // a loop over the elements, whose body first sets the variable to the next one:
+                    // eval (objectExpr.propertyName = element)
+                    loop(values.length, (context, bodyArguments) -> {
+                        final Value element = elements.next();
+                        final Value evaluatedObjectValue = context.eval(objectExpr);
                         if (evaluatedObjectValue instanceof MutableObjectBinding) {
-                            ((MutableObjectBinding) evaluatedObjectValue).set(propertyName, val);
+                            ((MutableObjectBinding) evaluatedObjectValue).set(propertyName, element);
                         }
-                        final Object returnValue = callable.evaluate(this);
-
-                        if (returnValue == StatementExpression.Op.BREAK) {
-                            break;
-                        }
-                    }
+                        return body.evaluate(context, bodyArguments);
+                    });
                 }
                 return NumberValue.zero();
             }
@@ -339,6 +326,24 @@ public final class ExpressionInterpreter<T> implements ExpressionVisitor<Value>,
         // a function may return null for nothing, which must read as zero like Value.nil()
         final Value result = ((Function<T>) function).evaluate(this, args);
         return result == null ? Value.nil() : result;
+    }
+
+    // runs the body the given number of times, each time in a child that starts with no break or continue;
+    // a break ends the loop, a return ends it and the whole expression
+    private void loop(final int times, final @NotNull Function<T> body) {
+        for (int i = 0; i < times; i++) {
+            budget.step();
+            final ExpressionInterpreter<T> evaluatorThisCall = createChild();
+            body.evaluate(evaluatorThisCall);
+            final Value returned = evaluatorThisCall.popReturnValue();
+            if (returned != null) {
+                returnValue = returned;
+                return;
+            }
+            if (evaluatorThisCall.flag() == StatementExpression.Op.BREAK) {
+                return;
+            }
+        }
     }
 
     @Override

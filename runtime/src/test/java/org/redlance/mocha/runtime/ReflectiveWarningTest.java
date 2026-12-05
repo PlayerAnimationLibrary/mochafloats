@@ -34,7 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * {@code warnOnReflectiveFunctionUsage} reports each reflectively called
- * method once, and never reports functions that don't use reflection.
+ * method once, loop bodies included, and never reports functions that don't
+ * use reflection.
  */
 class ReflectiveWarningTest {
     @Test
@@ -54,6 +55,19 @@ class ReflectiveWarningTest {
         assertEquals(true, output.contains("OnlyAnnotated.twice"), output);
     }
 
+    @Test
+    void reported_inside_loop_bodies() {
+        final MolangInterpreter<?> molang = MolangInterpreter.standard();
+        molang.warnOnReflectiveFunctionUsage(true);
+        molang.bind(CalledInLoop.class);
+
+        final String output = captureErr(() ->
+                assertEquals(10F, molang.eval("loop(1, { t.x = called_in_loop.twice(5); }); return t.x;")));
+
+        assertEquals(1, output.lines().count(), output);
+        assertEquals(true, output.contains("CalledInLoop.twice"), output);
+    }
+
     private static String captureErr(final Runnable runnable) {
         final PrintStream original = System.err;
         final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -68,6 +82,14 @@ class ReflectiveWarningTest {
 
     @Binding("only_annotated")
     public static final class OnlyAnnotated {
+        @Binding("twice")
+        public static float twice(final float value) {
+            return value * 2;
+        }
+    }
+
+    @Binding("called_in_loop")
+    public static final class CalledInLoop {
         @Binding("twice")
         public static float twice(final float value) {
             return value * 2;

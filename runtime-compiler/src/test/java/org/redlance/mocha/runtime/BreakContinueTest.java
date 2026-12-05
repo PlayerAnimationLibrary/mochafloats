@@ -24,6 +24,7 @@
 package org.redlance.mocha.runtime;
 
 import org.junit.jupiter.api.Test;
+import org.redlance.mocha.runtime.binding.Binding;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -54,5 +55,33 @@ class BreakContinueTest {
                         "return t.sum;"
         );
         assertEquals(125.0F, value);
+    }
+
+    @Test
+    void test_for_each_break() {
+        final MolangInterpreter<?> interpreter = withFive();
+        assertEquals(2.0F, interpreter.eval("t.n = 0; for_each(t.e, q.five(), { t.n = t.n + 1; (t.n >= 2) ? break; }); return t.n;"));
+        // it ends only the for_each
+        assertEquals(1.0F, interpreter.eval("t.r = 0; 1 ? { for_each(t.e, q.five(), { break; }); t.r = 1; }; return t.r;"));
+        assertEquals(3.0F, interpreter.eval("t.c = 0; loop(3, { for_each(t.e, q.five(), { break; }); t.c = t.c + 1; }); return t.c;"));
+    }
+
+    @Test
+    void test_for_each_continue() {
+        assertEquals(5.0F, withFive().eval("t.s = 0; for_each(t.e, q.five(), { t.k = 1; t.s = t.s + 1; (t.s == 1) ? continue; }); return t.s;"));
+    }
+
+    private static MolangInterpreter<?> withFive() {
+        final MolangInterpreter<?> interpreter = MochaEngine.createStandard().interpreter();
+        interpreter.bind(Five.class);
+        return interpreter;
+    }
+
+    @Binding({"query", "q"})
+    public static final class Five {
+        @Binding("five")
+        public static double[] five() {
+            return new double[]{1D, 2D, 3D, 4D, 5D};
+        }
     }
 }
